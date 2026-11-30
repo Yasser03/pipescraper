@@ -1,11 +1,11 @@
-import pytest
 from pipescraper.core import LinkFetcher
+
 
 def test_link_filtering_heuristics():
     """Test the improved link filtering heuristics with real-world examples."""
     fetcher = LinkFetcher()
     base_url = "https://www.chroniclelive.co.uk"
-    
+
     # OK URLs
     ok_urls = [
         "https://www.chroniclelive.co.uk/news/north-east-news/join-chroniclelive-whatsapp-community-signup-26563249",
@@ -13,9 +13,9 @@ def test_link_filtering_heuristics():
         "https://www.chroniclelive.co.uk/news/north-east-news/more-50m-funding-approved-transport-33575656",
         "https://www.chroniclelive.co.uk/news/north-east-news/untold-story-slice-luck-sparked-33539245",
         "https://www.chroniclelive.co.uk/news/north-east-news/sunderland-film-studio-can-still-33565151",
-        "https://www.chroniclelive.co.uk/news/north-east-news/immature-newcastle-thug-who-attacked-33573425"
+        "https://www.chroniclelive.co.uk/news/north-east-news/immature-newcastle-thug-who-attacked-33573425",
     ]
-    
+
     # NOT OK URLs
     not_ok_urls = [
         "https://www.chroniclelive.co.uk/all-about/weather",
@@ -31,11 +31,11 @@ def test_link_filtering_heuristics():
         "https://www.chroniclelive.co.uk/news/uk-news",
         "https://www.chroniclelive.co.uk/news/cost-of-living",
         "https://www.chroniclelive.co.uk/news/property-news",
-        "https://www.chroniclelive.co.uk/news/health"
+        "https://www.chroniclelive.co.uk/news/health",
     ]
-    
+
     for url in ok_urls:
         assert fetcher._is_article_link(url, base_url), f"Should be OK: {url}"
-        
+
     for url in not_ok_urls:
         assert not fetcher._is_article_link(url, base_url), f"Should NOT be OK: {url}"
