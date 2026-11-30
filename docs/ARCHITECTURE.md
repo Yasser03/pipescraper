@@ -314,19 +314,15 @@ This combination reduces total pipeline time for 20 articles from ~45 seconds to
 
 ### Batch Processing
 
-`extract_batch()` processes URLs sequentially with delays:
+`extract_batch()` runs `extract()` for each URL on a `ThreadPoolExecutor`. Results come back in input order. Failures are dropped (`skip_errors=True`) or re-raised (`skip_errors=False`). Politeness does not depend on the worker count: each request first reserves a slot from the shared `HostThrottle`, so the spacing per host is still `delay`.
 
 ```python
-def extract_batch(self, urls: List[str]) -> List[Article]:
-    articles = []
-    for url in urls:
-        article = self.extract(url)  # Includes delay
-        if article:
-            articles.append(article)
-    return articles
+with ThreadPoolExecutor(max_workers=max_workers) as executor:
+    results = list(executor.map(_safe, urls))   # _safe wraps extract()
+articles = [a for a in results if a is not None]
 ```
 
-**Future optimization:** Async/await for parallelization while respecting delays.
+**Future optimization:** an async client (`httpx`) would allow more concurrency per thread. See the roadmap in [REVIEW.md](REVIEW.md#5-roadmap).
 
 ### Memory Efficiency
 
