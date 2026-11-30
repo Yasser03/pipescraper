@@ -1,346 +1,256 @@
-# PipeScraper 🔗
+# pipescraper
 
-**A pipe-based news article scraping and metadata extraction library for Python**
+**Pipe-based news scraping and article metadata extraction for Python.**
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://github.com/Yasser03/pipescraper/actions/workflows/ci.yml/badge.svg)](https://github.com/Yasser03/pipescraper/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-pipescraper provides a natural language verb-based interface for scraping news websites and extracting structured article metadata using the intuitive pipe (`>>`) operator. Built on top of [trafilatura](https://github.com/adbar/trafilatura) with supplementary time extraction via [newspaper4k](https://github.com/AndyTheFactory/newspaper4k), pipescraper combines powerful extraction capabilities with an elegant, chainable API.
+pipescraper turns "find the articles on this news site, extract them, and save them" into one readable pipeline built with the `>>` operator. Under the hood it combines [trafilatura](https://github.com/adbar/trafilatura) for content, RSS/Atom feeds and sitemaps for discovery, JSON-LD/OpenGraph for structured metadata, and [newspaper4k](https://github.com/AndyTheFactory/newspaper4k) as a last-resort source of publication times.
 
 ```python
-from pipescraper import *
+from pipescraper import FetchLinks, ExtractArticles, FilterArticles, ToDataFrame, SaveAs
 
-# Your scraping pipeline reads like a story
-result = ("https://www.bbc.com/news"   # Replace with your target URL
-    >> FetchLinks(max_links=10) 
-    >> ExtractArticles() 
-    >> FilterArticles(lambda a: a.language == 'en')
-    >> ToDataFrame() 
-    >> SaveAs("articles.csv")
-)
+df = ("https://www.bbc.com/news"          # replace with your target site
+      >> FetchLinks(max_links=20, method="auto")
+      >> ExtractArticles(delay=1.0, workers=4)
+      >> FilterArticles(lambda a: a.language == "en" and bool(a.author))
+      >> ToDataFrame()
+      >> SaveAs("articles.csv"))
 ```
 
-> **💡 How to read `>>`:** Read the `>>` operator as **"pipe to"** or **"then"**. For example, the code above reads as: *"Take the URL, **then** fetch links, **then** extract articles, **then** filter for English articles... "*
+Read `>>` as **"then"**: take the URL, *then* fetch its links, *then* extract the articles, and so on.
 
 ---
 
-## 🌟 Why pipescraper?
-
-### **Readability First**
-
-```python
-# ❌ Traditional logic is nested, hard to read, and error-prone
-urls = fetch_links("https://www.bbc.com/news", max_links=10)  # Replace with your target URL
-articles = []
-for url in urls:
-    time.sleep(1)
-    art = extract_article(url)
-    if art.language == 'en' and art.author:
-        articles.append(art)
-save_to_csv(articles, "articles.csv")
-
-# ✅ pipescraper: Clear and intuitive
-("https://www.bbc.com/news"   # Replace with your target URL
-    >> FetchLinks(max_links=10) 
-    >> ExtractArticles(delay=1.0) 
-    >> FilterArticles(lambda a: a.language == 'en' and bool(a.author)) 
-    >> ToDataFrame() 
-    >> SaveAs("articles.csv")
-)
-```
-
-### **Key Features**
-
-- 🔗 **Pipe-based syntax** — Chain operations naturally with the `>>` operator
-- 📰 **Comprehensive metadata extraction** — Extract URL, source, title, text, author, dates, language, and more
-- ⏰ **Publication time parsing** — Supplement trafilatura's date extraction with full timestamp support
-- 🤖 **Respectful scraping** — Built-in robots.txt compliance and request throttling
-- 🌐 **Google News Search** — Search for keywords or sentences across regions and time periods ⭐ NEW
-- 🧠 **Automatic URL Decoding** — Parallel `batchexecute` decoder for Google News (bypasses consent wall) ⭐ NEW
-- 📊 **Pandas integration** — Export to DataFrame with CSV, JSON, Excel support
-- 🎯 **Flexible filtering** — Filter articles by language, author, content length, or custom criteria
-- 🧹 **Automatic deduplication** — Remove duplicate articles by URL
-- ⚡ **Parallel Scraping** — Turbocharge batch extraction with multi-threaded workers
-- 🔧 **PipeFrame integration** — Use all PipeFrame verbs (select, filter, mutate, arrange, etc.) for data manipulation
-- 📈 **PipePlotly integration** — Create visualizations with Grammar of Graphics using ggplot, geom_bar, geom_point, etc.
-
----
-
-## 🚀 Quick Start
-
-### Installation
+## Installation
 
 ```bash
-# Basic installation
-pip install pipescraper
-
-# Install with all optional integrations (PipeFrame & PipePlotly)
-pip install pipescraper[all]
+pip install pipescraper                 # core
+pip install "pipescraper[gnews]"        # Google News search
+pip install "pipescraper[excel,parquet]"  # .xlsx and .parquet output
+pip install "pipescraper[all]"          # pipeframe, pipeplotly, gnews, excel, parquet
 ```
 
-Or install from source:
+From source:
 
 ```bash
 git clone https://github.com/Yasser03/pipescraper.git
 cd pipescraper
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-### Hello pipescraper!
+Requires Python 3.10 or newer.
+
+---
+
+## Features
+
+- **Pipe syntax**: chain verbs with `>>`. Each step is a plain object you can reuse or test.
+- **Three ways to find articles**: scan anchors (`heuristic`), read RSS/Atom feeds and sitemaps (`feed`), or try feeds first and fall back to scanning (`auto`).
+- **Richer metadata**: trafilatura for content, then JSON-LD and OpenGraph to fill gaps, then newspaper4k for the publication time.
+- **Polite by default**: robots.txt is checked (and cached per host) before link discovery, with configurable delays and a custom user agent.
+- **Resilient batches**: one broken page no longer aborts a batch; choose `skip_errors=False` to fail fast instead.
+- **Google News search**: keyword and top-story search with parallel decoding of Google's redirect links.
+- **Pandas output**: CSV, JSON, Excel and Parquet.
+- **Optional integrations**: PipeFrame verbs for dplyr-style manipulation, and PipePlotly charts.
+
+---
+
+## Core concepts
+
+### Verbs
+
+| Verb | Purpose | Example |
+|------|---------|---------|
+| `FetchLinks` | Discover article URLs on a site | `>> FetchLinks(max_links=50, method="auto")` |
+| `FetchGoogleNews` | Google News top stories or keyword search | `>> FetchGoogleNews(search="SpaceX", period="1d")` |
+| `ExtractArticles` | Extract metadata and text from URLs | `>> ExtractArticles(workers=5, delay=1.0)` |
+| `FilterArticles` | Keep articles matching a predicate | `>> FilterArticles(lambda a: a.language == "en")` |
+| `LimitArticles` | Keep the first *n* | `>> LimitArticles(10)` |
+| `Deduplicate` | Remove duplicate URLs | `>> Deduplicate()` |
+| `ToDataFrame` | Convert to pandas | `>> ToDataFrame(include_text=False)` |
+| `ToPipeFrame` | Convert to PipeFrame | `>> ToPipeFrame()` |
+| `SaveAs` | Write `.csv`, `.json`, `.xlsx`, `.parquet` | `>> SaveAs("out.csv")` |
+
+Full signatures are in [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
+
+### Link discovery: choosing a `method`
+
+`FetchLinks` supports three strategies:
+
+| `method` | How it works | Use when |
+|----------|--------------|----------|
+| `"heuristic"` (default) | Scores every anchor by its URL shape | The site has no feed, or you want the historical behaviour |
+| `"feed"` | Reads the site's RSS/Atom feed, or its XML sitemap | You want dated, newest-first results and the site publishes a feed |
+| `"auto"` | Feeds and sitemaps first, heuristics if they yield nothing | **Recommended** for most sites |
+
+Feeds and sitemaps are preferred because publishers maintain them for exactly this purpose, and they carry publication dates that HTML scraping cannot see.
+
+### Metadata sources
+
+Each field comes from the first source that has it:
+
+| Field | Order of preference |
+|-------|---------------------|
+| `title`, `author`, `description`, `image_url`, `tags` | trafilatura → JSON-LD → OpenGraph |
+| `date_published` | trafilatura → JSON-LD → OpenGraph → newspaper4k |
+| `time_published` | JSON-LD → OpenGraph → newspaper4k |
+| `text`, `language`, `source` | trafilatura |
+
+Pass `ExtractArticles(extract_time=False)` to skip the newspaper4k step.
+
+---
+
+## Examples
+
+### Discover from feeds, then extract
+
+```python
+from pipescraper import FetchLinks, ExtractArticles, LimitArticles, ToDataFrame, SaveAs
+
+df = ("https://www.bbc.com/news"
+      >> FetchLinks(method="feed", max_links=30)
+      >> ExtractArticles(workers=6)
+      >> LimitArticles(20)
+      >> ToDataFrame(include_text=False)
+      >> SaveAs("latest.csv"))
+```
+
+### Google News across several topics
+
+```python
+from pipescraper import FetchGoogleNews, ExtractArticles, Deduplicate, ToDataFrame
+
+df = (FetchGoogleNews(search=["AI regulation", "quantum computing"], period="7d", max_results=20)
+      >> ExtractArticles(workers=5)
+      >> Deduplicate()
+      >> ToDataFrame())
+```
+
+### Respectful crawl
 
 ```python
 from pipescraper import FetchLinks, ExtractArticles, ToDataFrame, SaveAs
 
-# Simple pipeline: URL → Links → Articles → DataFrame → CSV
-df = ("https://www.bbc.com/news"   # Replace with your target URL
-      >> FetchLinks(max_links=10) 
-      >> ExtractArticles() 
-      >> ToDataFrame() 
-      >> SaveAs("articles.csv"))
-
-print(f"Scraped {len(df)} articles successfully! 🎉")
+df = ("https://example-news.com"
+      >> FetchLinks(
+          max_links=50,
+          respect_robots=True,
+          delay=2.0,
+          user_agent="MyResearchBot/1.0 (+https://example.org/bot)",
+          method="auto",
+      )
+      >> ExtractArticles(delay=2.0, skip_errors=True)
+      >> ToDataFrame(include_text=False)
+      >> SaveAs("crawl.parquet"))
 ```
 
----
-
-## 📚 Core Concepts
-
-### The Pipe Operator `>>`
-
-Chain operations naturally without nested function calls or loops:
+### Fail fast instead of skipping
 
 ```python
-# PipeScraper approach (reads like a recipe)
-articles = ("https://www.bbc.com/news"  # Replace with your target URL
-    >> FetchLinks(max_links=20)
-    >> ExtractArticles(skip_errors=True)
-    >> Deduplicate()
-    >> LimitArticles(10)
-)
+articles = urls >> ExtractArticles(skip_errors=False)  # raises on the first failure
 ```
 
-### Core Verbs
-
-| Verb | Purpose | Example |
-|------|---------|---------|
-| `FetchLinks()` | Fetch article links from a base URL | `>> FetchLinks(max_links=50, delay=1.0)` |
-| `ExtractArticles()` | Extract metadata from urls | `>> ExtractArticles(workers=5, extract_time=True)` |
-| `FetchGoogleNews()` | Search Google News | `>> FetchGoogleNews(search="SpaceX", period="1d")` |
-| `FilterArticles()` | Filter by criteria | `>> FilterArticles(lambda a: a.language == 'en')` |
-| `LimitArticles()` | Limit number of articles | `>> LimitArticles(10)` |
-| `Deduplicate()` | Remove duplicates | `>> Deduplicate()` |
-| `ToDataFrame()` | Convert to DataFrame | `>> ToDataFrame(include_text=True)` |
-| `ToPipeFrame()` | Convert to PipeFrame | `>> ToPipeFrame()` |
-| `SaveAs()` | Save to file | `>> SaveAs("output.csv")` |
-
----
-
-## 🔥 Advanced Features
-
-### Google News Integration & Decoding
-
-Search for specific topics from Google News, leveraging a high-performance parallel decoder that resolves consent-gated URLs automatically.
+### Direct extraction of known URLs
 
 ```python
-# Search for multiple related topics
-search_articles = (FetchGoogleNews(
-                        search=["latest AI breakthroughs", "quantum computing news"],
-                        period="7d",
-                        max_results=20) 
-                   >> ExtractArticles(workers=5) 
-                   >> ToDataFrame())
+articles = ["https://example.com/story-one", "https://example.com/story-two"] >> ExtractArticles()
 ```
 
-### Turbo Parallel Pipeline
-
-Scrape safely and heavily concurrently using multi-threaded workers.
+### Structured metadata on its own
 
 ```python
-# Scrape 50 articles in parallel using 10 workers
-df = ("https://www.bbc.com/news"   # Replace with your target URL
-      >> FetchLinks(max_links=50) 
-      >> ExtractArticles(workers=10) 
-      >> ToDataFrame())
+from pipescraper import extract_structured_metadata
+
+meta = extract_structured_metadata(html)   # dict with title, time_published, ...
 ```
 
-### Extracted Metadata Fields
-
-Each article contains the following fields:
-
-| Field            | Description                   | Source                    |
-| ---------------- | ----------------------------- | ------------------------- |
-| `url`            | Article URL                   | Input                     |
-| `source`         | Domain/source name            | Parsed                    |
-| `title`          | Article headline              | Trafilatura / newspaper4k |
-| `text`           | Main article content          | Trafilatura               |
-| `description`    | Article summary               | Trafilatura               |
-| `author`         | Author name(s)                | Trafilatura / newspaper4k |
-| `date_published` | Publication date (YYYY-MM-DD) | Trafilatura / newspaper4k |
-| `time_published` | Publication time (HH:MM:SS)   | **newspaper4k** ⭐         |
-| `language`       | Language code (e.g., 'en')    | Trafilatura               |
-| `tags`           | Article tags/categories       | Trafilatura               |
-| `image_url`      | Main article image            | Trafilatura / newspaper4k |
-
-⭐ **Note**: `time_published` is extracted via newspaper4k to supplement trafilatura, which only provides dates.
-
-### Data Manipulation & Visualization
-
-Install PipeFrame (`pip install pipescraper[pipeframe]`) and PipePlotly (`pip install pipescraper[pipeplotly]`) for seamless end-to-end pipelines:
+### PipeFrame and PipePlotly
 
 ```python
-from pipescraper import ExtractArticles, ToPipeFrame
-from pipeframe import filter, arrange, group_by, summarize
+from pipescraper import FetchLinks, ExtractArticles, ToPipeFrame
+from pipeframe import filter, arrange
 from pipeplotly import ggplot, aes, geom_bar, theme_minimal
 
-# Full Pipeline: Scrape -> Mutate -> Group -> Plot
-fig = ("https://www.bbc.com/news"   # Replace with your target URL
-       >> FetchLinks(max_links=20) 
-       >> ExtractArticles() 
-       >> ToPipeFrame() 
-       >> filter(lambda df: df['author'].notna())
-       >> arrange('date_published', ascending=False)
-       >> ggplot(aes(x='source')) 
-       >> geom_bar() 
+fig = ("https://www.bbc.com/news"
+       >> FetchLinks(method="auto")
+       >> ExtractArticles()
+       >> ToPipeFrame()
+       >> filter(lambda df: df["author"].notna())
+       >> arrange("date_published", ascending=False)
+       >> ggplot(aes(x="source"))
+       >> geom_bar()
        >> theme_minimal())
-
-fig.show()
 ```
 
 ---
 
-## 🎯 Real-World Examples
+## How pipescraper compares
 
-### Respectful Scrape & Filter
-
-Configure delays and robots.txt compliance.
-
-```python
-result = ("https://www.bbc.com/news"   # Replace with your target URL
-          >> FetchLinks(
-              max_links=50,
-              respect_robots=True,
-              delay=3.0,
-              user_agent="MyBot/1.0 (contact@example.com)"
-          ) 
-          >> ExtractArticles(delay=2.0)
-          >> FilterArticles(lambda a: a.language == 'en' and bool(a.author))
-          >> LimitArticles(20)
-          >> Deduplicate()
-          >> ToDataFrame(include_text=False)
-          >> SaveAs("respectful_scrape.csv"))
-```
-
-### Direct Article Extraction
-
-Extract from a specific URL or list of URLs without link discovery.
-
-```python
-df = ("https://www.bbc.com/news/specific-article"   # Replace with your target URL
-      >> ExtractArticles() 
-      >> ToDataFrame() 
-      >> SaveAs("single_article.json"))
-```
+| | pipescraper | trafilatura alone | newspaper4k alone |
+|---|---|---|---|
+| Content extraction | ✅ via trafilatura | ✅ | ✅ |
+| Publication time | ✅ structured data, then newspaper4k | ❌ date only | ✅ |
+| Feed and sitemap discovery | ✅ | ❌ | ❌ |
+| Link discovery fallback | ✅ | ❌ | ❌ |
+| robots.txt for discovery | ✅ cached per host | ❌ | ❌ |
+| Parallel batches | ✅ | Manual | Manual |
+| Pipe syntax and DataFrame export | ✅ | ❌ | ❌ |
 
 ---
 
-## 🆚 Feature Comparison
+## Documentation
 
-### pipescraper vs. Trafilatura
-
-| Feature | pipescraper | Trafilatura |
-|---------|-------------|-------------|
-| Content extraction | ✅ (via trafilatura) | ✅ |
-| Metadata extraction | ✅ Enhanced | ✅ Basic |
-| Publication time | ✅ (via newspaper4k) | ❌ (date only) |
-| Pipe syntax | ✅ | ❌ |
-| Link discovery | ✅ | ❌ |
-| Batch / Parallel | ✅ | Manual |
-| DataFrame export | ✅ (CSV/JSON/Excel)| ❌ |
-| Google News Filter | ✅ | ❌ |
-
-**Design Decision:** pipescraper uses a **dual-engine approach**. Trafilatura provides industry-leading content extraction, while newspaper4k complements it by capturing the exact `time_published`, ensuring complete temporal metadata.
+- [Quick start](docs/QUICKSTART.md)
+- [API reference](docs/API_REFERENCE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [PipeFrame and PipePlotly integration](docs/INTEGRATION_GUIDE.md)
+- [Tutorial notebook](examples/notebooks/Tutorial.ipynb) and [examples notebook](examples/notebooks/examples.ipynb)
+- [Example scripts](examples/)
+- [Changelog](CHANGELOG.md)
+- [Review and roadmap](docs/REVIEW.md)
 
 ---
 
-## 🎓 Learning Resources
+## Contributing
 
-- **[Tutorial Notebook](Tutorial.ipynb)** - A complete, hands-on, end-to-end walkthrough
-- **[API Reference](API_REFERENCE.md)** - Detailed core documentation
-- **[Examples](examples/)** - More advanced usage examples
-- **[Contributing Guide](CONTRIBUTING.md)** - How to contribute
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the test and lint commands, and the pull request checklist. Security issues should go through [SECURITY.md](SECURITY.md).
 
 ---
 
-## 🤝 Contributing
+## License
 
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+MIT. See [LICENSE](LICENSE).
 
 ---
 
-## 📜 License
+## Author
 
-MIT License - see the [LICENSE](LICENSE) file for details.
+**Dr. Yasser Mustafa**, AI and data science specialist, based in Newcastle upon Tyne, UK.
 
----
-
-## 👨‍💻 Author
-
-**Dr. Yasser Mustafa**
-
-*AI & Data Science Specialist | Theoretical Physics PhD*
-
-- 🎓 PhD in Theoretical Nuclear Physics
-- 💼 10+ years in production AI/ML systems
-- 🔬 48+ research publications
-- 🏢 Experience: Government (Abu Dhabi), Media (Track24), Recruitment (Reed), Energy (ADNOC)
-- 📍 Based in Newcastle Upon Tyne, UK
-- ✉️ yasser.mustafan@gmail.com
-- 🔗 [LinkedIn](https://www.linkedin.com/in/yasser-mustafa-phd-72886344/) | [GitHub](https://github.com/Yasser03)
-
-**PipeScraper** was born from the need for a more intuitive, pipe-based approach to news scraping, combining the analytical power of `trafilatura` with the elegance of a functional programming interface.
+- [LinkedIn](https://www.linkedin.com/in/yasser-mustafa-phd-72886344/) · [GitHub](https://github.com/Yasser03)
 
 ---
 
-## 🌟 Star History
-
-If PipeScraper helps your work, please consider giving it a star! ⭐
-
----
-
-## 📜 How to Cite
-
-If you use PipeScraper in your research or project, please cite it as follows:
+## Citation
 
 ```bibtex
 @software{pipescraper2026,
-  author = {Mustafa, Yasser},
-  title = {PipeScraper: A pipe-based news article scraping and metadata extraction library},
-  url = {https://github.com/Yasser03/pipescraper},
+  author  = {Mustafa, Yasser},
+  title   = {pipescraper: A pipe-based news article scraping and metadata extraction library},
+  url     = {https://github.com/Yasser03/pipescraper},
   version = {0.3.0},
-  year = {2026}
+  year    = {2026}
 }
 ```
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
-- **[trafilatura](https://github.com/adbar/trafilatura)** — Core content extraction engine
-- **[newspaper4k](https://github.com/AndyTheFactory/newspaper4k)** — Supplementary time extraction
-- **[pipeframe](https://github.com/Yasser03/pipeframe)** — Inspiration for pipe-based syntax
-- **[pipeplotly](https://github.com/Yasser03/pipeplotly)** — Pipe pattern implementation reference
-
----
-
-## 💬 Community
-
-- **Issues**: Report bugs or request features
-- **Discussions**: Ask questions, share use cases
-
-**Made with ❤️ by Dr. Yasser Mustafa**
+- [trafilatura](https://github.com/adbar/trafilatura): content extraction
+- [newspaper4k](https://github.com/AndyTheFactory/newspaper4k): publication time fallback and Google News source
+- [feedparser](https://github.com/kurtmckee/feedparser): RSS and Atom parsing
+- [defusedxml](https://github.com/tiran/defusedxml): safe sitemap parsing
+- [pipeframe](https://github.com/Yasser03/pipeframe) and [pipeplotly](https://github.com/Yasser03/pipeplotly): pipe-pattern inspiration and integrations

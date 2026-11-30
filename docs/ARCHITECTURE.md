@@ -24,14 +24,19 @@ The pipe syntax is inspired by:
 pipescraper/
 ├── pipescraper/
 │   ├── __init__.py      # Package exports and API surface
-│   ├── core.py          # Core data structures and extraction engines
+│   ├── _version.py      # Single source of truth for the version
+│   ├── core.py          # Article model, LinkFetcher, GoogleNewsFetcher, ArticleExtractor
+│   ├── discovery.py     # Feed (RSS/Atom) and sitemap discovery; no HTTP of its own
+│   ├── structured.py    # JSON-LD and OpenGraph metadata
 │   ├── pipes.py         # Pipeable verb classes
-│   └── utils.py         # Helper functions
-├── tests/
-│   └── test_pipescraper.py
-├── examples/
-│   └── basic_usage.py
-└── [documentation files]
+│   ├── utils.py         # URL and text helpers, DEFAULT_USER_AGENT
+│   ├── pipeframe_integration.py
+│   └── pipeplotly_integration.py
+├── tests/               # Offline unit tests; conftest.py provides a URL router fake
+├── examples/            # Runnable scripts; notebooks/ holds the tutorials
+├── docs/                # Reference, guides and review
+├── .github/             # CI, publishing, dependabot, issue and PR templates
+└── pyproject.toml       # The only packaging configuration
 ```
 
 ### Module Responsibilities
@@ -39,11 +44,19 @@ pipescraper/
 #### `core.py` — The Engine
 
 Contains:
-- **`Article`** dataclass — Immutable article representation
-- **`LinkFetcher`** — Discovers article URLs from base pages
-- **`ArticleExtractor`** — Extracts metadata using trafilatura + newspaper4k
+- **`Article`** dataclass — Article representation
+- **`LinkFetcher`** — Discovers article URLs (heuristic, feed or auto), caches robots.txt per host
+- **`ArticleExtractor`** — Metadata from trafilatura, then structured data, then newspaper4k
 
 **Why?** Separates extraction logic from user-facing API.
+
+#### `discovery.py` — Feeds and sitemaps
+
+Pure parsing: `parse_feed`, `parse_sitemap`, `find_feed_urls`, and `discover_article_urls`, which takes a `fetch` callable. Keeping HTTP out of this module makes it testable without the network. XML is parsed with `defusedxml`, because sitemaps are untrusted input.
+
+#### `structured.py` — Structured data
+
+`extract_structured_metadata(html)` reads JSON-LD and OpenGraph. It only fills gaps, so trafilatura's values always win.
 
 #### `pipes.py` — The Interface
 
@@ -95,25 +108,21 @@ step1 = FetchLinks().__rrshift__("url")        # Returns list of URLs
 step2 = ExtractArticles().__rrshift__(step1)   # Returns list of Articles
 ```
 
-### Dual Extraction Engine
+### Layered Metadata Extraction
 
 **Problem:** Trafilatura doesn't extract publication *time*, only *date*.
 
-**Solution:** Use newspaper4k as supplementary parser.
+**Solution (v0.4):** three layers, each filling only what the previous layer left empty.
+
+1. **trafilatura**: content, title, author, date, language, tags, image.
+2. **Structured data**: JSON-LD `datePublished` (which usually includes a time) and OpenGraph `article:published_time`. This is cheap, has no extra dependency, and is usually more accurate than a heuristic.
+3. **newspaper4k**: last resort for `time_published`, enabled by `extract_time=True`.
 
 ```python
-# Extract with trafilatura (primary)
 metadata = trafilatura.extract_metadata(html)
-text = trafilatura.extract(html)
-
-# Supplement with newspaper4k for time
-if extract_time:
-    np_article = NewspaperArticle(url)
-    np_article.download(input_html=html)
-    np_article.parse()
-    
-    if np_article.publish_date:
-        article.time_published = np_article.publish_date.strftime("%H:%M:%S")
+article = ScrapedArticle(...)                  # layer 1
+_fill_from_structured_data(article, html)      # layer 2: gaps only
+_fill_time_with_newspaper(article, html, url)  # layer 3: time only, if still missing
 ```
 
 ### Google News URL Decoding (v0.3.0)
@@ -202,16 +211,9 @@ Benefits:
 - Clear inheritance hierarchy
 - Future extensibility (add hooks, validation)
 
-### Why Both setup.py and pyproject.toml?
+### Why only pyproject.toml?
 
-**Compatibility:**
-- `pyproject.toml` — Modern standard (PEP 518, 621)
-- `setup.py` — Backwards compatibility
-
-Enables:
-- Both `pip install .` and `python setup.py install`
-- Support for older pip versions
-- Easier migration for existing users
+Earlier versions kept `setup.py` and `requirements.txt` alongside `pyproject.toml`, so the version and dependencies lived in two places and drifted. v0.4 uses `pyproject.toml` alone (PEP 517/518/621). The version is read from `pipescraper/_version.py`. `setup.py` and `requirements.txt` were removed; use `pip install -e ".[dev]"`.
 
 ### Why Pandas DataFrame?
 
@@ -300,7 +302,9 @@ Built-in delays prevent:
 - IP bans
 - Server overload
 
-Default: 1s between requests (configurable).
+`ArticleExtractor` uses a shared `HostThrottle`: `delay` is the minimum gap between requests to the **same host**, across all worker threads. Earlier versions slept per thread, so `workers=10, delay=1.0` sent about ten requests a second to one site. Requests to different hosts do not wait for each other.
+
+`LinkFetcher` is single-threaded and sleeps `delay` after each request.
 
 ### Parallel Processing (v0.2.1 & v0.3.0)
 

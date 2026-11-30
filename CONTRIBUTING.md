@@ -1,310 +1,95 @@
 # Contributing to pipescraper
 
-Thank you for considering contributing to pipescraper! This document provides guidelines and instructions for contributing.
+Thanks for considering a contribution. This guide covers setup, the checks CI runs, and how to get a change merged.
 
-## 🚀 Getting Started
-
-### Development Setup
-
-1. **Fork and clone the repository**
-   ```bash
-   git clone https://github.com/Yasser03/pipescraper.git
-   cd pipescraper
-   ```
-
-2. **Create a virtual environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-3. **Install development dependencies**
-   ```bash
-   pip install -e ".[dev]"
-   ```
-
-4. **Run tests to verify setup**
-   ```bash
-   pytest tests/ -v
-   ```
-
-## 🧪 Testing
-
-### Running Tests
+## Quick start
 
 ```bash
-# Run all tests
-pytest tests/ -v
-
-# Run with coverage report
-pytest tests/ --cov=pipescraper --cov-report=html
-
-# Run specific test
-pytest tests/test_pipescraper.py::TestPipes::test_fetch_links_pipe -v
+git clone https://github.com/Yasser03/pipescraper.git
+cd pipescraper
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+pytest
 ```
 
-### Writing Tests
+Python 3.10 or newer is required. The test suite runs offline and takes a few seconds.
 
-- Place tests in `tests/test_pipescraper.py`
-- Follow existing test structure and naming conventions
-- Use pytest fixtures for common setup
-- Mock external dependencies (HTTP requests, etc.)
-- Aim for >80% code coverage
+## Checks
 
-Example:
-```python
-def test_new_feature(sample_article):
-    """Test description."""
-    result = sample_article >> NewPipeVerb()
-    assert isinstance(result, ExpectedType)
-```
-
-## 📝 Code Style
-
-### Style Guidelines
-
-- Follow PEP 8
-- Use Google-style docstrings
-- Maximum line length: 88 characters (Black default)
-- Use type hints where appropriate
-
-### Formatting
-
-We use [Black](https://github.com/psf/black) for code formatting:
+CI runs these on every pull request. Run them locally first:
 
 ```bash
-# Format all files
-black pipescraper/ tests/
-
-# Check formatting without changes
-black --check pipescraper/ tests/
+black --check pipescraper tests     # formatting; `black pipescraper tests` to fix
+flake8 pipescraper tests            # style (advisory); errors F/E9 fail CI
+mypy pipescraper                    # type checking; must pass
+pytest                              # tests on your Python version
 ```
 
-### Linting
-
-Run flake8 to check for common issues:
+Test selection:
 
 ```bash
-flake8 pipescraper/ tests/
+pytest tests/test_core.py                       # one module
+pytest -k robots                                # by name
+pytest -m "not network"                         # skip live-network tests, if any are added
+pytest --cov=pipescraper --cov-report=term-missing
 ```
 
-## 🎯 Making Changes
-
-### Workflow
-
-1. **Create a feature branch**
-   ```bash
-   git checkout -b feature/my-new-feature
-   ```
-
-2. **Make your changes**
-   - Write code
-   - Add/update tests
-   - Update documentation
-   - Follow code style guidelines
-
-3. **Test your changes**
-   ```bash
-   pytest tests/ -v
-   black pipescraper/ tests/
-   flake8 pipescraper/
-   ```
-
-4. **Commit your changes**
-   ```bash
-   git add .
-   git commit -m "Add feature: description of changes"
-   ```
-
-5. **Push to your fork**
-   ```bash
-   git push origin feature/my-new-feature
-   ```
-
-6. **Open a Pull Request**
-   - Go to the original repository
-   - Click "New Pull Request"
-   - Select your branch
-   - Describe your changes
-
-### Commit Messages
-
-Write clear, descriptive commit messages:
-
-- Use present tense ("Add feature" not "Added feature")
-- Be concise but descriptive
-- Reference issues when applicable
-
-Good examples:
-- `Add FilterByDate pipe verb for date-based filtering`
-- `Fix robots.txt parsing bug in LinkFetcher`
-- `Update documentation for ExtractArticles delay parameter`
-
-## 🐛 Reporting Bugs
-
-### Bug Reports
-
-When reporting bugs, please include:
-
-1. **Description** — Clear description of the bug
-2. **Reproduction steps** — Minimal code to reproduce
-3. **Expected behavior** — What should happen
-4. **Actual behavior** — What actually happens
-5. **Environment** — Python version, OS, package versions
-
-Example:
-```markdown
-**Bug Description**
-FetchLinks raises TypeError when max_links=None
-
-**Reproduction**
-```python
-"https://example.com" >> FetchLinks(max_links=None)
-```
-
-**Expected**: Should fetch unlimited links
-**Actual**: TypeError: 'NoneType' object is not subscriptable
-
-**Environment**: Python 3.10, macOS, pipescraper 0.1.0
-```
-
-## 💡 Feature Requests
-
-### Suggesting Features
-
-We welcome feature suggestions! Please:
-
-1. Check existing issues to avoid duplicates
-2. Describe the use case clearly
-3. Provide examples of desired usage
-4. Explain why it would benefit users
-
-## 📚 Documentation
-
-### Updating Documentation
-
-- Update README.md for user-facing changes
-- Add docstrings to new classes/functions
-- Update examples if behavior changes
-- Keep documentation clear and concise
-
-### Docstring Format
-
-Use Google-style docstrings:
-
-```python
-def my_function(param1: str, param2: int = 10) -> bool:
-    """
-    Short description of function.
-    
-    Longer description if needed, explaining behavior,
-    edge cases, or important notes.
-    
-    Args:
-        param1: Description of param1
-        param2: Description of param2 (default: 10)
-        
-    Returns:
-        Description of return value
-        
-    Raises:
-        ValueError: When param1 is invalid
-        
-    Example:
-        >>> result = my_function("test", 20)
-        >>> print(result)
-        True
-    """
-    # Implementation
-```
-
-## 🔄 Pull Request Guidelines
-
-### Before Submitting
-
-- [ ] Tests pass locally
-- [ ] Code follows style guidelines (Black, flake8)
-- [ ] Added tests for new features
-- [ ] Updated documentation
-- [ ] No merge conflicts with main branch
-
-### PR Description Template
-
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-
-## Testing
-Describe testing performed
-
-## Checklist
-- [ ] Tests pass
-- [ ] Code formatted with Black
-- [ ] Documentation updated
-- [ ] No breaking changes (or documented)
-```
-
-## 🏗️ Architecture
-
-### Project Structure
+## Project layout
 
 ```
-pipescraper/
-├── __init__.py      # Package exports
-├── core.py          # Core classes (Article, Extractors)
-├── pipes.py         # Pipe verb classes
-└── utils.py         # Utility functions
+pipescraper/   the package (see docs/ARCHITECTURE.md)
+tests/         offline unit tests; conftest.py has a URL-routing fake for requests
+examples/      runnable scripts and notebooks
+docs/          reference, guides and the project review
 ```
 
-### Adding New Pipe Verbs
+## Writing tests
 
-1. Create class in `pipes.py` inheriting from `PipeBase`
-2. Implement `_execute(self, data)` method
-3. Add docstring with examples
-4. Export from `__init__.py`
-5. Add tests
-6. Update README
+- No test should touch the real network. Use `router_factory` from `tests/conftest.py`, or `unittest.mock.patch`, to fake `requests.Session.get`.
+- Put a regression test next to every bug fix. Name it after the behaviour, for example `test_extract_batch_skips_failing_urls_by_default`.
+- Parsing logic belongs in pure functions (see `discovery.py` and `structured.py`) so it can be tested with inline HTML or XML.
+- Mark tests that really contact the internet with `@pytest.mark.network`.
 
-Example:
-```python
-class MyNewVerb(PipeBase):
-    """
-    Description of what this verb does.
-    
-    Args:
-        param1: Description
-    
-    Example:
-        >>> result = data >> MyNewVerb(param1="value")
-    """
-    
-    def __init__(self, param1: str):
-        self.param1 = param1
-    
-    def _execute(self, data):
-        """Execute the operation."""
-        # Implementation
-        return transformed_data
-```
+## Style
 
-## 📜 License
+- Black formatting, 88 columns.
+- Type hints on public functions. `mypy pipescraper` must stay clean.
+- Google-style docstrings with `Args:` and `Returns:` sections.
+- Keep public names stable. If you must rename or remove one, add a deprecation note in `CHANGELOG.md`.
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+## Adding a pipe verb
 
-## ❓ Questions?
+1. Subclass `PipeBase` in `pipescraper/pipes.py` and implement `_execute(self, data)`.
+2. Keep the constructor arguments keyword-only where they are optional.
+3. Export it from `pipescraper/__init__.py` and add it to `__all__`.
+4. Add a test to `tests/test_pipescraper.py` (or a new `tests/test_<topic>.py`) covering both `verb._execute(x)` and `x >> verb`.
+5. Document it in `docs/API_REFERENCE.md` and, if it is user-facing, in the README verb table.
 
-Feel free to:
-- Open an issue for questions
-- Start a discussion on GitHub
-- Contact maintainers
+## Commits and branches
 
----
+- Branch from `main`: `feature/<short-name>` or `fix/<short-name>`.
+- Write commit messages in the imperative mood, with a subject under 72 characters, for example `Fix UnboundLocalError in GoogleNewsFetcher`.
+- Keep pull requests focused. A refactor and a feature should be two pull requests.
 
-Thank you for contributing to pipescraper! 🎉
+## Pull requests
 
+Open a pull request using the template. Before requesting review, make sure:
+
+- [ ] `pytest`, `black --check`, `flake8` and `mypy` pass locally.
+- [ ] New behaviour has tests, and bug fixes have a regression test.
+- [ ] Docs and `CHANGELOG.md` (under *Unreleased*) are updated where relevant.
+- [ ] No secrets, personal data or live-site fixtures are committed.
+
+## Reporting bugs and requesting features
+
+Use the issue forms. For bugs, include the pipescraper version, your Python version, the URL pattern (not necessarily the full URL), and a minimal snippet. Network-dependent bugs are much easier to diagnose with `print_url=True` output.
+
+Security vulnerabilities should **not** be reported in public issues. See [SECURITY.md](SECURITY.md).
+
+## Responsible scraping
+
+Contributions that change how pipescraper fetches pages should keep robots.txt compliance on by default and should not add features whose main purpose is to bypass access controls.
+
+## License
+
+By contributing you agree that your contributions are licensed under the MIT License in [LICENSE](LICENSE).

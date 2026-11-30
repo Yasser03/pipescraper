@@ -5,6 +5,43 @@ All notable changes to pipescraper will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Feed and sitemap discovery** — `FetchLinks(method=...)` accepts `"heuristic"` (default, unchanged), `"feed"` and `"auto"`. Feeds (RSS/Atom, advertised in `<link rel="alternate">` or at conventional paths) and XML sitemaps (including Google News sitemap dates) are read first in `auto`, with heuristics as fallback. Results are same-site, deduplicated and ordered newest first.
+- **Structured metadata** — `extract_structured_metadata()` reads JSON-LD (`NewsArticle`, `Article`, `BlogPosting` and related types, including `@graph`) and OpenGraph/article meta tags. It fills gaps only, so trafilatura's values are kept. This is now the first source of `time_published`, before newspaper4k.
+- **Offline end-to-end tests** against a local HTTP server, and unit tests for discovery, structured data and regressions (30 → 82 tests in total).
+- `extract_batch(..., skip_errors=...)` and `ExtractArticles(skip_errors=...)` now honour the flag.
+- Optional extras: `pipescraper[gnews]`, `[excel]`, `[parquet]`; `[all]` now includes them.
+- `SECURITY.md`, `CONTRIBUTING.md` rewrite, issue forms, a pull request template, and Dependabot configuration.
+- `docs/REVIEW.md`, a critical review of the project with a prioritised roadmap.
+
+### Changed
+- **Python 3.10+** is required (`newspaper4k` requires it). The old 3.8 and 3.9 CI jobs could not install dependencies.
+- **Single packaging source.** `pyproject.toml` is the only packaging config; `setup.py`, `requirements.txt` and `MANIFEST.in` are removed. The version is read from `pipescraper/_version.py`.
+- **Project layout.** Reference docs moved to `docs/`; notebooks moved to `examples/notebooks/`.
+- **Robots.txt** is downloaded once per host and cached on the `LinkFetcher`, instead of once per call. It is fetched with a timeout and follows RFC 9309: 401/403, 5xx and unreachable responses disallow fetching; other 4xx responses allow it.
+- **Politeness delay** is shared across worker threads per host (`HostThrottle`). Previously each worker slept on its own, so `workers=10, delay=1.0` sent about ten requests per second to one site.
+- **Sitemaps** are parsed with `defusedxml`, which refuses XML entity declarations.
+- **`WithDelay`** is documented as a pass-through. It never changed the pipeline, and the old docstring claimed it did.
+- `ArticleExtractor` no longer imports newspaper4k when structured data already supplies the time.
+- `ArticleExtractor` and `GoogleNewsFetcher` no longer change third-party logger levels. Doing so from worker threads was a race that could leave a logger stuck at WARNING.
+- The default user agent is generated from the package version (it was hard-coded as `0.1.0`).
+- `black` formatting applied to the whole package and tests.
+
+### Fixed
+- `GoogleNewsFetcher.fetch_top_news()` raised `UnboundLocalError` when neither `gnews` nor newspaper4k's Google News source was available. It now returns `[]`.
+- `ExtractArticles` aborted the whole batch when one URL raised. Failing URLs are now logged and skipped by default.
+- `skip_errors` was accepted but ignored.
+- The Google News test patched a module that was never imported, and it hit the network when `gnews` was installed. It now skips without `gnews` and runs offline.
+- CI linted and formatted a path that does not exist (`pipescrape`), so those checks never ran. The CI now uses the real paths, mypy is a hard gate, and `upload-artifact` is on v4 (v3 is deprecated).
+- `ArticleExtractor.__init__` documented `extract_time=False` as default while the code used `True`.
+- Several `mypy` errors in `core.py` (`robots` handling and typing of BeautifulSoup attributes).
+- Logger levels for `trafilatura`, `newspaper`, `urllib3` and `requests` were lowered and restored from worker threads, which could leave them stuck at WARNING (see *Changed*).
+
+### Removed
+- `setup.py`, `requirements.txt`, `MANIFEST.in` (see *Changed*).
+
 ## [0.3.0] - 2026-03-12
 
 ### Added

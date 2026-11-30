@@ -1,0 +1,54 @@
+name: Bug report
+description: Something is broken or behaves differently from the docs
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check the [API reference](https://github.com/Yasser03/pipescraper/blob/main/docs/API_REFERENCE.md) and existing issues first.
+  - type: input
+    id: version
+    attributes:
+      label: pipescraper version
+      placeholder: "0.3.0 (output of pip show pipescraper)"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version and OS
+      placeholder: "3.12 on Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage fails?
+      options:
+        - FetchLinks (link discovery)
+        - FetchGoogleNews
+        - ExtractArticles (metadata)
+        - ToDataFrame / SaveAs
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: A short snippet. Replace real URLs with the site's domain if you prefer.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or traceback
+      description: Run with `print_url=True` for extra detail. Redact anything sensitive.
+      render: shell

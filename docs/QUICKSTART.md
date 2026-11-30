@@ -180,18 +180,19 @@ articles = (urls
 
 ## 🎓 Next Steps
 
-1. **Read the full documentation** in [README.md](README.md)
-2. **Check out examples** in `examples/basic_usage.py`
-3. **Run tests** with `pytest tests/`
-4. **Contribute** by reading [CONTRIBUTING.md](CONTRIBUTING.md)
+1. **Read the full documentation** in [the README](../README.md)
+2. **Check out examples** in [`examples/`](../examples/) and [the notebooks](../examples/notebooks/)
+3. **Run tests** with `pytest`
+4. **Contribute** by reading [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ## 🆘 Troubleshooting
 
 ### Import Errors
 
 ```bash
-# Make sure all dependencies are installed
-pip install -r requirements.txt
+# Reinstall the package so its dependencies are present
+pip install -e ".[dev]"   # from a source checkout
+pip install --upgrade pipescraper
 ```
 
 ### No Articles Found
