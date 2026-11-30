@@ -142,7 +142,7 @@ PipeScraper implements a specialized `_decode_gnews_url` method that:
 - ✅ Get complete temporal metadata
 - ✅ Keep trafilatura's superior text extraction
 - ⚠️ Additional dependency (newspaper4k)
-- ⚠️ Slightly slower (two parsing passes)
+- ⚠️ Slower: HTML is parsed up to three times (trafilatura, structured data, newspaper4k). Structured data is skipped when all fields are already present, and newspaper4k only runs when no time was found.
 
 **Decision:** Worth it for complete metadata.
 
@@ -155,27 +155,27 @@ Three-tier approach:
 3. **Optional Strict Mode** — `skip_errors=False` for strict pipelines
 
 ```python
-def extract_batch(self, urls: List[str]) -> List[Article]:
-    articles = []
-    for url in urls:
-        try:
-            article = self.extract(url)
-            if article:
-                articles.append(article)
-        except Exception as e:
-            if self.skip_errors:
-                logger.warning(f"Skipped {url}: {e}")
-            else:
-                raise
-    return articles
+def _safe(url):
+    try:
+        return self.extract(url)
+    except Exception as exc:
+        if not skip_errors:
+            raise
+        logger.warning(f"Skipping {url}: {type(exc).__name__}: {exc}")
+        return None
+
+results = list(executor.map(_safe, urls))
+articles = [a for a in results if a is not None]
 ```
+
+`extract()` itself returns `None` for fetch failures and empty pages; only unexpected exceptions reach `_safe`.
 
 ### Type Safety
 
 We use:
 - **Dataclasses** for `Article` — Immutable, typed attributes
-- **Type hints** throughout — Better IDE support and clarity
-- **Runtime type checking** in pipes — Fail fast with helpful errors
+- **Type hints** throughout, checked by `mypy pipescraper` in CI as a hard gate
+- **Runtime checks** in pipes — Fail fast with helpful errors
 
 ```python
 def _execute(self, data: List[Article]) -> pd.DataFrame:
@@ -268,30 +268,28 @@ pd.DataFrame >> SaveAs(path) → pd.DataFrame
 
 ## 🧪 Testing Strategy
 
-### Three-Level Testing
+Tests run offline in every configuration. There are three layers:
 
-1. **Unit Tests** — Individual functions and classes
-2. **Integration Tests** — End-to-end pipelines
-3. **Mock-Heavy** — Avoid real network requests
+1. **Pure-function tests**: parsing in `discovery.py` and `structured.py` runs on inline HTML and XML.
+2. **Faked-HTTP tests**: `tests/conftest.py` provides a URL router that replaces `requests.Session.get`. Used for `LinkFetcher`, `ArticleExtractor` and regression tests.
+3. **Local-site end-to-end tests**: `tests/local_site.py` serves a small news site on `127.0.0.1`, so real sockets, robots.txt, feeds, sitemaps and trafilatura all run without internet access.
 
-```python
-@patch('requests.Session.get')
-@patch('trafilatura.extract')
-def test_extract(mock_extract, mock_get):
-    # Mock HTTP and parsing
-    mock_get.return_value = Mock(text="<html>...</html>")
-    mock_extract.return_value = "Extracted text"
-    
-    # Test extraction
-    article = extractor.extract("https://example.com")
-    assert article.text == "Extracted text"
-```
+Pure-function and faked-HTTP tests dominate. Each bug fix adds a regression test. `tests/test_local_site.py` is the one place where the real HTTP stack is exercised.
 
-### Coverage Goals
+### Coverage (measured, `pytest --cov=pipescraper`)
 
-- **Core modules** — >90% coverage
-- **Pipe verbs** — >85% coverage
-- **Utils** — 100% coverage (simple functions)
+| Module | Coverage |
+|--------|----------|
+| `discovery.py` | 98% |
+| `structured.py` | 97% |
+| `core.py` | 73% |
+| `pipes.py` | 63% |
+| `utils.py` | 68% |
+| `pipeframe_integration.py` | 20% (optional package not installed in CI) |
+| `pipeplotly_integration.py` | 14% (optional package not installed in CI) |
+| **Total** | **65%** |
+
+The optional integrations are untested because CI does not install `pipeframe` or `pipeplotly`. Adding a CI job with those extras is the easiest way to raise the number.
 
 ## 🚀 Performance Considerations
 
@@ -338,7 +336,7 @@ def extract_batch(self, urls: List[str]) -> List[Article]:
 
 ## 🔮 Future Enhancements
 
-### Planned Features
+The prioritised roadmap, with the reasons behind each item, is in [REVIEW.md](REVIEW.md#5-roadmap). Items below are the ones that are still open:
 
 1. **Async Support** — `asyncio` for parallel extraction
 2. **Progress Bars** — `tqdm` integration

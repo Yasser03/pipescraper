@@ -4,7 +4,7 @@ This guide will get you up and running with pipescraper in 5 minutes.
 
 ## 📦 Installation
 
-### From PyPI (when published)
+### From PyPI
 
 ```bash
 pip install pipescraper

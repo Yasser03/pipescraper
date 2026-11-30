@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Offline end-to-end tests** against a local HTTP server, and unit tests for discovery, structured data and regressions (30 → 82 tests in total).
 - `extract_batch(..., skip_errors=...)` and `ExtractArticles(skip_errors=...)` now honour the flag.
 - Optional extras: `pipescraper[gnews]`, `[excel]`, `[parquet]`; `[all]` now includes them.
+- The `pipeframe` and `pipeplotly` extras now require 0.2.0 or newer, matching the integration code.
 - `SECURITY.md`, `CONTRIBUTING.md` rewrite, issue forms, a pull request template, and Dependabot configuration.
 - `docs/REVIEW.md`, a critical review of the project with a prioritised roadmap.
 
